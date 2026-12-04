@@ -36,6 +36,28 @@ void main() {
       );
     });
 
+    test('discover returns dependencies with extended windows paths', () {
+      final dependencyFilePath = path.join(tempDir.path, 'test.d');
+      File(dependencyFilePath).writeAsStringSync(
+        r'target/debug/librust_lib.a: src\lib.rs \\?\C:\path\to\file.rs \\?\UNC\server\share\file.rs',
+      );
+
+      final dependencies = dependencyDiscoverer.discover(
+        dependencyFilePath,
+        // NOTE: Force Windows path handling for this test.
+        isWindows: true,
+      );
+
+      expect(
+        dependencies,
+        unorderedEquals([
+          path.toUri(r'src\lib.rs'),
+          path.toUri(r'C:\path\to\file.rs'),
+          path.toUri(r'\\server\share\file.rs'),
+        ]),
+      );
+    });
+
     test('discover handles multiple lines in the dependency file', () {
       final dependencyFilePath = path.join(tempDir.path, 'test.d');
       File(dependencyFilePath).writeAsStringSync('''

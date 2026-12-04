@@ -4,6 +4,29 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as path;
 
+/// Converts a file system path to a URI,
+/// handling Windows extended paths correctly.
+///
+/// See: https://github.com/dart-lang/core/issues/980
+@internal
+Uri pathToUri(String rawPath, {bool? isWindows}) {
+  if (isWindows ?? Platform.isWindows) {
+    var cleanPath = rawPath.replaceAll('/', r'\');
+
+    if (cleanPath.length >= 8 &&
+        cleanPath.substring(0, 8).toUpperCase() == r'\\?\UNC\') {
+      // Convert \\?\UNC\server\share\... -> \\server\share\...
+      cleanPath = r'\\' + cleanPath.substring(8);
+    } else if (cleanPath.startsWith(r'\\?\')) {
+      // Convert \\?\C:\folder\... -> C:\folder\...
+      cleanPath = cleanPath.substring(4);
+    }
+
+    return path.toUri(cleanPath);
+  }
+  return path.toUri(rawPath);
+}
+
 @internal
 interface class DependencyDiscoverer {
   const DependencyDiscoverer(this.logger);
@@ -19,7 +42,7 @@ interface class DependencyDiscoverer {
   /// `File modified during build. Build must be rerun.` warnings. The source
   /// files parsed out of the dep-info already provide complete change-detection
   /// coverage for incremental rebuilds.
-  Iterable<Uri> discover(String dependencyFilePath) {
+  Iterable<Uri> discover(String dependencyFilePath, {bool? isWindows}) {
     logger.fine('Discovering dependencies in $dependencyFilePath');
     final rawContent = File(dependencyFilePath).readAsStringSync();
     // Normalize line continuations (backslash followed by newline).
@@ -38,7 +61,7 @@ interface class DependencyDiscoverer {
       for (final token in rawTokens) {
         final unescaped = token.replaceAll(r'\ ', ' ').trim();
         if (unescaped.isNotEmpty) {
-          result.add(path.toUri(unescaped));
+          result.add(pathToUri(unescaped, isWindows: isWindows));
         }
       }
     }
@@ -52,7 +75,10 @@ interface class DependencyDiscoverer {
   /// Cargo's dep-info only lists the crate's source files, so without these,
   /// changing a dependency, the build script or the toolchain would not
   /// re-run the build hook.
-  Iterable<Uri> discoverCrateConfigurationFiles(String crateDirectory) {
+  Iterable<Uri> discoverCrateConfigurationFiles(
+    String crateDirectory, {
+    bool? isWindows,
+  }) {
     final directory = path.normalize(path.absolute(crateDirectory));
     final files = [
       for (final name in ['Cargo.toml', 'build.rs', 'rust-toolchain.toml'])
@@ -72,7 +98,7 @@ interface class DependencyDiscoverer {
 
     final result = [
       for (final file in files)
-        if (File(file).existsSync()) path.toUri(file),
+        if (File(file).existsSync()) pathToUri(file, isWindows: isWindows),
     ];
     logger.fine('Discovered crate configuration files: $result');
     return result;

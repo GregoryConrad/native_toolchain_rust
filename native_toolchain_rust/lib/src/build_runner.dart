@@ -152,7 +152,7 @@ interface class RustBuildRunner {
           package: input.packageName,
           name: assetName,
           linkMode: linkMode,
-          file: path.toUri(binaryFilePath),
+          file: pathToUri(binaryFilePath),
         ),
         routing: routing,
       );
