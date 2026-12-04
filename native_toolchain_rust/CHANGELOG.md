@@ -1,3 +1,7 @@
+## 1.1.2
+
+ - **FIX**: Extended Windows path format to URI ([#134](https://github.com/GregoryConrad/native_toolchain_rust/issues/134)).
+
 ## 1.1.1
 
  - **FIX**: rebuild when the crate's manifest, lockfile, build script or toolchain changes ([#130](https://github.com/GregoryConrad/native_toolchain_rust/issues/130)).
