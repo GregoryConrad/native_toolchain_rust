@@ -9,6 +9,7 @@ dependencies:
   flutter:
     sdk: flutter
   hooks: ^2.1.0
+  material_ui: ^1.12.0
   native_toolchain_rust: ^1.1.1
 
 dev_dependencies:

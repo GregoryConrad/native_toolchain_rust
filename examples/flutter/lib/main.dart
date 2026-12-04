@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_example/src/ffi.g.dart';
+import 'package:material_ui/material_ui.dart';
 
 // NOTE: this is a simple example file
 // ignore_for_file: public_member_api_docs
