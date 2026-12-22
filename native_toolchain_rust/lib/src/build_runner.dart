@@ -87,47 +87,58 @@ interface class RustBuildRunner {
       toolchainTomlPath: path.join(crateDirectory.path, 'rust-toolchain.toml'),
     );
 
-    logger.info('Ensuring $toolchainChannel is installed');
-    await ensureToolchainDownloaded(crateDirectory.path);
+    final cargoArguments = <String>[
+      'build',
+      ...switch (buildMode) {
+        BuildMode.release => ['--release'],
+        BuildMode.debug => [],
+      },
+      '--manifest-path',
+      manifestPath,
+      '--package',
+      crateName,
+      '--target',
+      targetTriple,
+      '--target-dir',
+      outputDir,
+      if (!enableDefaultFeatures) '--no-default-features',
+      if (features.isNotEmpty) ...['--features', features.join(',')],
+      ...extraCargoBuildArgs,
+    ];
+    final environment = {
+      ...buildEnvironmentFactory.createBuildEnvVars(
+        codeConfig,
+        userEnvironment: {
+          ...Platform.environment,
+          ...extraCargoEnvironmentVariables,
+        },
+        cargoConfigSearchDirectories: [
+          Directory.current.path,
+          crateDirectory.path,
+        ],
+      ),
+      ...extraCargoEnvironmentVariables,
+    };
 
-    logger.info('Running cargo build');
-    await processRunner.invokeRustup(
-      [
+    if (await processRunner.hasRustup()) {
+      logger.info('Ensuring $toolchainChannel is installed');
+      await ensureToolchainDownloaded(crateDirectory.path);
+
+      logger.info('Running cargo build');
+      await processRunner.invokeRustup([
         'run',
         toolchainChannel,
         'cargo',
-        'build',
-        ...switch (buildMode) {
-          BuildMode.release => ['--release'],
-          BuildMode.debug => [],
-        },
-        '--manifest-path',
-        manifestPath,
-        '--package',
-        crateName,
-        '--target',
-        targetTriple,
-        '--target-dir',
-        outputDir,
-        if (!enableDefaultFeatures) '--no-default-features',
-        if (features.isNotEmpty) ...['--features', features.join(',')],
-        ...extraCargoBuildArgs,
-      ],
-      environment: {
-        ...buildEnvironmentFactory.createBuildEnvVars(
-          codeConfig,
-          userEnvironment: {
-            ...Platform.environment,
-            ...extraCargoEnvironmentVariables,
-          },
-          cargoConfigSearchDirectories: [
-            Directory.current.path,
-            crateDirectory.path,
-          ],
-        ),
-        ...extraCargoEnvironmentVariables,
-      },
-    );
+        ...cargoArguments,
+      ], environment: environment);
+    } else {
+      logger.info('rustup not found; running cargo build from PATH');
+      await processRunner.invoke(
+        'cargo',
+        cargoArguments,
+        environment: environment,
+      );
+    }
 
     final binaryFilePath = path.join(
       outputDir,
