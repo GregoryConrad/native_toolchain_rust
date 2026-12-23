@@ -48,6 +48,22 @@ interface class ProcessRunner {
 
 @internal
 extension InvokeRustup on ProcessRunner {
+  /// Whether rustup can be launched at all.
+  ///
+  /// Without it, the build falls back to the `cargo` on the `PATH`,
+  /// for toolchains managed some other way, such as by Nix.
+  Future<bool> hasRustup() async {
+    for (final executable in _rustupExecutables) {
+      try {
+        await invoke(executable, ['--version']);
+        return true;
+      } on ProcessException {
+        continue;
+      }
+    }
+    return false;
+  }
+
   Future<String> invokeRustup(
     List<String> arguments, {
     String? workingDirectory,

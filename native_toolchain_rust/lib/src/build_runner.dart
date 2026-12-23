@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart';
 import 'package:native_toolchain_rust/src/build_environment.dart';
+import 'package:native_toolchain_rust/src/cargo_runner.dart';
 import 'package:native_toolchain_rust/src/config_mapping.dart';
 import 'package:native_toolchain_rust/src/crate_info_validator.dart';
 import 'package:native_toolchain_rust/src/crate_resolver.dart';
@@ -87,47 +88,47 @@ interface class RustBuildRunner {
       toolchainTomlPath: path.join(crateDirectory.path, 'rust-toolchain.toml'),
     );
 
-    logger.info('Ensuring $toolchainChannel is installed');
-    await ensureToolchainDownloaded(crateDirectory.path);
+    final cargoArguments = <String>[
+      'build',
+      ...switch (buildMode) {
+        BuildMode.release => ['--release'],
+        BuildMode.debug => [],
+      },
+      '--manifest-path',
+      manifestPath,
+      '--package',
+      crateName,
+      '--target',
+      targetTriple,
+      '--target-dir',
+      outputDir,
+      if (!enableDefaultFeatures) '--no-default-features',
+      if (features.isNotEmpty) ...['--features', features.join(',')],
+      ...extraCargoBuildArgs,
+    ];
+    final environment = {
+      ...buildEnvironmentFactory.createBuildEnvVars(
+        codeConfig,
+        userEnvironment: {
+          ...Platform.environment,
+          ...extraCargoEnvironmentVariables,
+        },
+        cargoConfigSearchDirectories: [
+          Directory.current.path,
+          crateDirectory.path,
+        ],
+      ),
+      ...extraCargoEnvironmentVariables,
+    };
+
+    final cargoRunner = await processRunner.createCargoRunner(
+      toolchainChannel: toolchainChannel,
+      crateDirectory: crateDirectory.path,
+      environment: environment,
+    );
 
     logger.info('Running cargo build');
-    await processRunner.invokeRustup(
-      [
-        'run',
-        toolchainChannel,
-        'cargo',
-        'build',
-        ...switch (buildMode) {
-          BuildMode.release => ['--release'],
-          BuildMode.debug => [],
-        },
-        '--manifest-path',
-        manifestPath,
-        '--package',
-        crateName,
-        '--target',
-        targetTriple,
-        '--target-dir',
-        outputDir,
-        if (!enableDefaultFeatures) '--no-default-features',
-        if (features.isNotEmpty) ...['--features', features.join(',')],
-        ...extraCargoBuildArgs,
-      ],
-      environment: {
-        ...buildEnvironmentFactory.createBuildEnvVars(
-          codeConfig,
-          userEnvironment: {
-            ...Platform.environment,
-            ...extraCargoEnvironmentVariables,
-          },
-          cargoConfigSearchDirectories: [
-            Directory.current.path,
-            crateDirectory.path,
-          ],
-        ),
-        ...extraCargoEnvironmentVariables,
-      },
-    );
+    await cargoRunner.invoke(cargoArguments, environment: environment);
 
     final binaryFilePath = path.join(
       outputDir,
@@ -157,16 +158,6 @@ interface class RustBuildRunner {
         routing: routing,
       );
     }
-  }
-
-  Future<void> ensureToolchainDownloaded(String crateDirectory) async {
-    // NOTE: invoking rustup automatically downloads the toolchain
-    // in rust-toolchain.toml, if not already downloaded.
-    final showToolchainOutput = await processRunner.invokeRustup([
-      'show',
-      'active-toolchain',
-    ], workingDirectory: crateDirectory);
-    logger.config(showToolchainOutput);
   }
 }
 

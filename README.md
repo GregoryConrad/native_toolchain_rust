@@ -91,6 +91,15 @@ targets = [
 ]
 ```
 
+### Without rustup
+If rustup isn't installed, the `cargo` on your `PATH` builds your crate instead,
+for toolchains managed some other way, such as by Nix.
+It must be the exact toolchain your `rust-toolchain.toml` specifies, which the build checks,
+and needs the standard library for each target you build.
+With Nix, [rust-overlay](https://github.com/oxalica/rust-overlay) (`rust-bin.fromRustupToolchainFile`)
+or [fenix](https://github.com/nix-community/fenix) (`fromToolchainFile`)
+can provide that toolchain from your `rust-toolchain.toml`.
+
 ### Android 16 KB page sizes
 On `aarch64-linux-android` and `x86_64-linux-android`, your library is linked to support
 [16 KB page sizes](https://developer.android.com/guide/practices/page-sizes),
