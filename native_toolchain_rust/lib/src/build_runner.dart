@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart';
 import 'package:native_toolchain_rust/src/build_environment.dart';
+import 'package:native_toolchain_rust/src/cargo_runner.dart';
 import 'package:native_toolchain_rust/src/config_mapping.dart';
 import 'package:native_toolchain_rust/src/crate_info_validator.dart';
 import 'package:native_toolchain_rust/src/crate_resolver.dart';
@@ -120,25 +121,14 @@ interface class RustBuildRunner {
       ...extraCargoEnvironmentVariables,
     };
 
-    if (await processRunner.hasRustup()) {
-      logger.info('Ensuring $toolchainChannel is installed');
-      await ensureToolchainDownloaded(crateDirectory.path);
+    final cargoRunner = await processRunner.createCargoRunner(
+      toolchainChannel: toolchainChannel,
+      crateDirectory: crateDirectory.path,
+      environment: environment,
+    );
 
-      logger.info('Running cargo build');
-      await processRunner.invokeRustup([
-        'run',
-        toolchainChannel,
-        'cargo',
-        ...cargoArguments,
-      ], environment: environment);
-    } else {
-      logger.info('rustup not found; running cargo build from PATH');
-      await processRunner.invoke(
-        'cargo',
-        cargoArguments,
-        environment: environment,
-      );
-    }
+    logger.info('Running cargo build');
+    await cargoRunner.invoke(cargoArguments, environment: environment);
 
     final binaryFilePath = path.join(
       outputDir,
@@ -168,16 +158,6 @@ interface class RustBuildRunner {
         routing: routing,
       );
     }
-  }
-
-  Future<void> ensureToolchainDownloaded(String crateDirectory) async {
-    // NOTE: invoking rustup automatically downloads the toolchain
-    // in rust-toolchain.toml, if not already downloaded.
-    final showToolchainOutput = await processRunner.invokeRustup([
-      'show',
-      'active-toolchain',
-    ], workingDirectory: crateDirectory);
-    logger.config(showToolchainOutput);
   }
 }
 
