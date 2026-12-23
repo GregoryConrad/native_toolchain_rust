@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-23
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`native_toolchain_rust` - `v1.2.0`](#native_toolchain_rust---v120)
+
+---
+
+#### `native_toolchain_rust` - `v1.2.0`
+
+ - **FEAT**: build with the cargo on PATH when rustup isn't installed ([#138](https://github.com/GregoryConrad/native_toolchain_rust/issues/138)).
+
+
 ## 2026-12-03
 
 ### Changes

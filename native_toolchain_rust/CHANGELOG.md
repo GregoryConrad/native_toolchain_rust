@@ -1,3 +1,7 @@
+## 1.2.0
+
+ - **FEAT**: build with the cargo on PATH when rustup isn't installed ([#138](https://github.com/GregoryConrad/native_toolchain_rust/issues/138)).
+
 ## 1.1.2
 
  - **FIX**: Extended Windows path format to URI ([#134](https://github.com/GregoryConrad/native_toolchain_rust/issues/134)).
